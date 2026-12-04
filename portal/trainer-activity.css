@@ -46,3 +46,13 @@
 .ta-bank-source {display:block;color:#516878;margin-top:3px}
 
 .tr-tabs {flex-wrap:wrap}
+.ta-cell.is-selected {box-shadow:inset 0 0 0 2px #176b80}
+.ta-calendar {scroll-margin-top:12rem}
+@media(min-width:1000px) {
+ .ta-matrix-panel .tr-section-heading h2 {margin:0}
+ .ta-matrix {max-height:clamp(16rem,48dvh,34rem)}
+ .ta-matrix thead button {min-width:8rem;font-size:.86rem}
+ .ta-matrix td,.ta-matrix th {padding:4px 5px}
+ .ta-matrix .ta-cell {min-height:38px;padding:5px 8px}
+ .ta-matrix .ta-cell small {font-size:.76rem}
+}

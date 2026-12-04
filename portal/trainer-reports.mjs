@@ -1,4 +1,4 @@
-import { mountTrainerActivity } from './trainer-activity.mjs?v=1';
+import { mountTrainerActivity } from './trainer-activity.mjs?v=2';
 import { checked } from './access.mjs';
 import { describeAnswer } from '../explorer/engine.mjs?v=15';
 import { average, buildReport, dayQuestions, fullCredit, personSummary, questionId, scorePercent } from './trainer-report-data.mjs?v=2';
@@ -39,10 +39,10 @@ export async function mountTrainerReports(host, {client, cohort, members, states
  const source = () => tab==='bank' ? bankSource : day;
  let selected = null, notes = new Map(), notesFailed = false;
  let screen, slides = [], slide = 0, stage = 0;
- host.innerHTML = `<div class="tr-heading"><div><h1>Riportok</h1><p class="muted">${esc(cohort.title)}</p></div><div class="row"><button data-refresh>Frissítés</button><button class="primary" data-present disabled>Kivetítés</button></div></div>
- <div class="tr-toolbar">${day ? `<label>Képzési nap <select data-day>${days.map(d => `<option value="${esc(d.id)}"${d===day?' selected':''}>${esc(d.title)}</option>`).join('')}</select></label>` : ''}
+ host.innerHTML = `<div class="tr-workbar"><div class="tr-heading"><div><h1>Riportok</h1><p class="muted">${esc(cohort.title)}</p></div><div class="row"><button data-refresh>Frissítés</button><button class="primary" data-present disabled>Kivetítés</button></div></div>
+ <div class="tr-toolbar tr-navigation">${day ? `<label>Képzési nap <select data-day>${days.map(d => `<option value="${esc(d.id)}"${d===day?' selected':''}>${esc(d.title)}</option>`).join('')}</select></label>` : ''}
  <div class="tr-tabs" role="group" aria-label="Riportnézet">${[['activity','Összes aktivitás'],['bank','Kérdésbank'],['group','Csoportkép'],['questions','Kérdések'],['people','Résztvevők']].filter(([key])=>day || ['activity','bank'].includes(key)).map(([key,title]) => `<button data-tab="${key}">${title}</button>`).join('')}</div></div>
- <div data-controls hidden class="panel tr-controls"></div><p data-info role="status" hidden></p>
+ <div data-controls hidden class="tr-controls"></div></div><p data-info role="status" hidden></p>
  <div data-body>Betöltés…</div><div data-activity-host hidden></div>
  <dialog data-question aria-labelledby="tr-question-title"></dialog>`;
  const body = host.querySelector('[data-body]'), dialog = host.querySelector('dialog'), controls = host.querySelector('[data-controls]');
@@ -98,43 +98,43 @@ export async function mountTrainerReports(host, {client, cohort, members, states
   return `<div class="tr-stats"><button data-people-filter="missing"><span>Kitöltötte</span><strong>${submitted.length} / ${people.length} fő</strong><small>Ki nem adta még le?</small></button>
   <div><span>Első kitöltés átlaga</span><strong>${pct(average(submitted.map(a => scorePercent(a[0]))))}</strong><small>${submitted.length} első beadás</small></div>
   <button data-people-filter="retried"><span>Újra próbálkozott</span><strong>${retried} / ${submitted.length} fő</strong><small>Első és legutóbbi eredmény</small></button></div>
-  <section class="panel"><div class="tr-section-heading"><h2>Mit vegyünk elő ma?</h2><button data-tab="questions">Összes kérdés</button></div>
+  <div class="tr-split"><div class="tr-main"><section class="panel"><div class="tr-section-heading"><h2>Mit vegyünk elő ma?</h2><button data-tab="questions">Összes kérdés</button></div>
   ${questions.filter(q=>q.misses).slice(0,3).map(q => {
    const common = q.q.type !== 'text' && q.groups.flatMap(g => g.options.filter(o => !o.correct && o.count).map(o=>({...o,label:g.label}))).sort((a,b)=>b.count-a.count)[0];
    return `<article class="tr-focus"><strong class="tr-miss">${q.misses} / ${q.answers.length}<small>hibázott</small></strong><div>${questionButton(q)}
    <p class="small muted">${q.own?'A nap kérdése':'Ismétlőkérdés'}${common ? ' · Gyakori téves válasz · '+esc(common.label ? common.label+' → ' : '')+esc(common.text)+' ('+common.count+' fő)' : ''}</p>
    ${actions(q)}</div></article>`;
   }).join('') || `<p class="muted">${questions.length?'Minden mentett első válasz teljes pontot ért.':'Még nincs kérdésenkénti válaszadat ehhez a naphoz.'}</p>`}</section>
-  ${queueView()}${topics()}`;
+  ${topics()}</div>${queueView()}</div>`;
  }
 
  function queueView() {
   const rows = queuedRows();
-  return `<section class="panel"><h2>Mai feldolgozás</h2>${rows.length ? `<ol class="tr-queue">${rows.map(({row,day:source})=>`<li><span><b>${esc(row.q.title)}</b><small>${esc(source.title)}</small></span><div class="tr-actions"><button data-move="-1" data-queue-day="${esc(source.id ?? '')}" data-queue-id="${esc(row.id)}" aria-label="Előrébb">↑</button><button data-move="1" data-queue-day="${esc(source.id ?? '')}" data-queue-id="${esc(row.id)}" aria-label="Hátrébb">↓</button><button data-remove data-queue-day="${esc(source.id ?? '')}" data-queue-id="${esc(row.id)}">Kiveszem</button></div></li>`).join('')}</ol>` : '<p class="muted">Add hozzá azokat a kérdéseket, amelyeket ma megbeszélnél.</p>'}</section>`;
+  return `<aside class="panel tr-queue-panel" aria-label="Mai feldolgozás"><div class="tr-section-heading"><h2>Mai feldolgozás</h2>${rows.length?`<span class="tr-queue-count">${rows.length}</span>`:''}</div>${rows.length ? `<ol class="tr-queue">${rows.map(({row,day:source})=>`<li><span><b>${esc(row.q.title)}</b><small>${esc(source.title)}</small></span><div class="tr-actions"><button data-move="-1" data-queue-day="${esc(source.id ?? '')}" data-queue-id="${esc(row.id)}" aria-label="Előrébb">↑</button><button data-move="1" data-queue-day="${esc(source.id ?? '')}" data-queue-id="${esc(row.id)}" aria-label="Hátrébb">↓</button><button data-remove data-queue-day="${esc(source.id ?? '')}" data-queue-id="${esc(row.id)}">Kiveszem</button></div></li>`).join('')}</ol>` : '<p class="muted">Add hozzá azokat a kérdéseket, amelyeket ma megbeszélnél.</p>'}</aside>`;
  }
 
  function questionsView() {
   const rows = questions.filter(q => (origin==='all' || q.own === (origin==='own')) && (!reviewOnly || notes.get(q.id)?.needs_review));
   if (sort === 'rate') rows.sort((a,b)=>b.rate-a.rate || b.misses-a.misses);
-  return `<section class="panel"><h2>A teszt kérdései</h2><div class="tr-toolbar">
+  return `<div class="tr-split"><section class="panel tr-main"><h2>A teszt kérdései</h2><div class="tr-toolbar">
   <label>Kérdések <select data-origin><option value="all">Mind</option><option value="own">A nap saját kérdései</option><option value="review">Korábbi napok ismétlése</option></select></label>
   <label>Sorrend <select data-sort><option value="count">Hibázók száma</option><option value="rate">Hibaarány</option></select></label>
   <label><input type="checkbox" data-review ${reviewOnly?'checked':''}> Ellenőrzésre jelölt</label></div>
   <p class="small muted">Kérdésenként és résztvevőnként az első leadott válasz számít ezen a napon. A részpontszámos válasz is hibának számít.</p>
-  ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Kérdés</th><th>Hibás / válaszoló</th><th>Hibaarány</th><th>Művelet</th></tr></thead><tbody>${rows.map(q=>`<tr><td>${questionButton(q)}<div class="small muted">${q.own?'Saját kérdés':'Ismétlőkérdés'}${notes.get(q.id)?.needs_review?' · Ellenőrzendő':''}</div></td><td><strong>${q.misses} / ${q.answers.length}</strong></td><td>${pct(100*q.rate)}</td><td>${actions(q)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nincs kérdés ebben a nézetben.</p>'}</section>`;
+  ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Kérdés</th><th>Hibás / válaszoló</th><th>Hibaarány</th><th>Művelet</th></tr></thead><tbody>${rows.map(q=>`<tr><td>${questionButton(q)}<div class="small muted">${q.own?'Saját kérdés':'Ismétlőkérdés'}${notes.get(q.id)?.needs_review?' · Ellenőrzendő':''}</div></td><td><strong>${q.misses} / ${q.answers.length}</strong></td><td>${pct(100*q.rate)}</td><td>${actions(q)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nincs kérdés ebben a nézetben.</p>'}</section>${queueView()}</div>`;
  }
 
  function bankView() {
   const rows = questions.filter(q=>q.totalWrong>0).sort((a,b)=>
    (bankSort==='people'?b.affected-a.affected:b.totalWrong-a.totalWrong) ||
    b.totalWrong-a.totalWrong || b.affected-a.affected || a.q.title.localeCompare(b.q.title,'hu'));
-  return `<section class="panel"><h2>A legtöbb rossz válasz a kérdésbankban</h2>
+  return `<div class="tr-split"><section class="panel tr-main"><h2>A legtöbb rossz válasz a kérdésbankban</h2>
   <div class="tr-toolbar"><label>Sorrend <select data-bank-sort><option value="wrong">Rossz válaszok száma</option><option value="people">Érintett résztvevők száma</option></select></label>
   <label><input type="checkbox" data-include-practice ${includePractice?'checked':''}> Gyakorlótesztek is</label></div>
   <p class="small muted">Minden leadott próbálkozás számít. Az érintettek oszlop minden résztvevőt egyszer számol kérdésenként.</p>
   ${rows.length?`<div class="tablewrap"><table><thead><tr><th>Kérdés</th><th>Rossz / összes válasz</th><th>Érintett</th><th>Művelet</th></tr></thead><tbody>${rows.map(q=>`<tr>
    <td>${questionButton(q)}<small class="ta-bank-source">${esc(cohort.catalog.days?.find(d=>d.id===q.originId)?.title || 'Korábbi kérdés')}</small></td>
-   <td><b>${q.totalWrong} / ${q.totalAnswers}</b></td><td>${q.affected} fő</td><td>${actions(q)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Még nincs hibás válasz a mentett tesztekben.</p>'}</section>${queueView()}`;
+   <td><b>${q.totalWrong} / ${q.totalAnswers}</b></td><td>${q.affected} fő</td><td>${actions(q)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Még nincs hibás válasz a mentett tesztekben.</p>'}</section>${queueView()}</div>`;
  }
 
  function peopleView() {
@@ -177,7 +177,10 @@ export async function mountTrainerReports(host, {client, cohort, members, states
    }
    return;
   }
+  const tableOffset = body.querySelector('.tablewrap')?.scrollLeft || 0;
   body.innerHTML = tab==='group' ? groupView() : tab==='questions' ? questionsView() : tab==='bank' ? bankView() : peopleView();
+  const table = body.querySelector('.tablewrap');
+  if (table) table.scrollLeft = tableOffset;
   for (const [selector,value,setter] of [
    ['[data-bank-sort]',bankSort,v=>bankSort=v],['[data-include-practice]',includePractice,v=>includePractice=v],
    ['[data-sort]',sort,v=>sort=v],['[data-origin]',origin,v=>origin=v],
@@ -257,14 +260,28 @@ export async function mountTrainerReports(host, {client, cohort, members, states
    ${stage===2 ? solution(row) : ''}${stage>0 ? `<footer>${row.answers.length} válaszoló${row.q.type==='multi'?' · Több válasz jelölhető':''}</footer>` : ''}</main>`;
   screen.scrollTo(0,0);
   controls.hidden = false;
-  controls.innerHTML = `<div class="tr-section-heading"><h2>Kivetítés vezérlése</h2><button data-stop>Bezárás</button></div>
-  <p>${slide+1} / ${slides.length} · ${esc(row.q.title)}</p><div class="row">
-  <button data-step="0" aria-pressed="${stage===0}">Kérdés</button>
-  <button data-step="1" aria-pressed="${stage===1}">Csoport válaszai</button>
-  <button data-step="2" aria-pressed="${stage===2}">Helyes válasz</button>
-  <button data-slide="-1" ${slide===0?'disabled':''}>← Előző</button>
-  <button data-slide="1" ${slide===slides.length-1?'disabled':''}>Következő →</button></div>`;
+  controls.innerHTML = `<div class="tr-present-head"><strong>Kivetítés · ${slide+1} / ${slides.length}</strong><span title="${esc(row.q.title)}">${esc(row.q.title)}</span><button data-stop aria-label="Kivetítés bezárása">Bezárás</button></div>
+  <div class="tr-present-keys" role="group" aria-label="Kivetítés vezérlése">
+  <button data-step="0" aria-keyshortcuts="1" aria-pressed="${stage===0}"><kbd>1</kbd> Kérdés</button>
+  <button data-step="1" aria-keyshortcuts="2" aria-pressed="${stage===1}"><kbd>2</kbd> Csoport válaszai</button>
+  <button data-step="2" aria-keyshortcuts="3" aria-pressed="${stage===2}"><kbd>3</kbd> Helyes válasz</button>
+  <button data-slide="-1" aria-keyshortcuts="ArrowLeft" ${slide===0?'disabled':''}>← Előző</button>
+  <button data-slide="1" aria-keyshortcuts="ArrowRight" ${slide===slides.length-1?'disabled':''}>Következő →</button></div>`;
  }
+
+ function handleProjectionKey(event) {
+  if (!screen || screen.closed || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const step = ['1','2','3'].indexOf(event.key);
+  const target = slide + (event.key==='ArrowRight' ? 1 : event.key==='ArrowLeft' ? -1 : 0);
+  if (step < 0 && (target===slide || target<0 || target>=slides.length)) return;
+  event.preventDefault();
+  const onControls = event.currentTarget===controls;
+  if (step>=0) stage=step;
+  else { slide=target; stage=0; }
+  paintProjection();
+  if (onControls) controls.querySelector(`[data-step="${stage}"]`)?.focus();
+ }
+ controls.addEventListener('keydown',handleProjectionKey);
 
  function startProjection(entries) {
   if (!entries.length) return;
@@ -279,10 +296,11 @@ export async function mountTrainerReports(host, {client, cohort, members, states
    doc.title = 'Explorer Kikötő · Kivetítés';
    const style = doc.createElement('link');
    style.rel = 'stylesheet';
-   style.href = new URL('./trainer-reports.css?v=1',import.meta.url);
+   style.href = new URL('./trainer-reports.css?v=2',import.meta.url);
    doc.head.append(style);
    doc.body.className = 'tr-projection';
    const opened = screen;
+   opened.addEventListener('keydown',handleProjectionKey);
    opened.addEventListener('pagehide',()=>{
     if (screen===opened) controls.hidden = true;
    });

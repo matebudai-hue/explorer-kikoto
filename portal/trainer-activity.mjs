@@ -43,7 +43,7 @@ export async function mountTrainerActivity(host,{client,cohort,people,activeIds,
   const quiz = v.attempts.length ? pct(v.latest) : v.draft ? 'Elindította' : hasQuiz(d) ? 'Leadásra vár' : '—';
   const moved = v.latest-v.first;
   const state = v.attempts.length ? 'done' : v.draft ? 'started' : hasQuiz(d) ? 'waiting' : 'neutral';
-  return `<button class="ta-cell ${state}" data-person="${esc(p.id)}" data-training="${esc(d.id)}" aria-label="${esc(p.name+' · '+d.title+' · '+quiz)}">
+  return `<button class="ta-cell ${state}${selected===d.id && cellPerson===p.id?' is-selected':''}" data-person="${esc(p.id)}" data-training="${esc(d.id)}" aria-label="${esc(p.name+' · '+d.title+' · '+quiz)}">
    <strong>${quiz}</strong>${v.attempts.length>1?`<small>${moved>0?'↑ ':moved<0?'↓ ':''}${pct(v.first)} → ${pct(v.latest)}</small>`:''}
    ${hasTasks && !loaded.extraError ? `<small>${d.cases?.length ? 'Eset '+v.cases+'/'+d.cases.length : ''}${d.reflectionPrompt ? (d.cases?.length?' · ':'')+'Reflexió '+(v.reflection?'✓':'○') : ''}</small>` : ''}
   </button>`;
@@ -90,7 +90,7 @@ export async function mountTrainerActivity(host,{client,cohort,people,activeIds,
   const picked = recent?.events || [];
   const visits = filtered.filter(r=>r.day!==date);
   const options = Object.entries(groupLabels).map(([id,text])=>`<option value="${id}"${kind===id?' selected':''}>${text}</option>`).join('');
-  return `<section class="panel ta-calendar"><h2>Aktivitás naptári nap szerint</h2>
+  return `<section class="panel ta-calendar" tabindex="-1"><h2>Aktivitás naptári nap szerint</h2>
   <div class="ta-filters"><label>Ettől <input type="date" data-activity-filter="from" value="${esc(from)}"></label>
   <label>Eddig <input type="date" data-activity-filter="through" value="${esc(through)}"></label>
   <label>Résztvevő <select aria-label="Résztvevő" data-activity-filter="person"><option value="">Mindenki</option>${[...people].sort((a,b)=>a.name.localeCompare(b.name,'hu')).map(p=>`<option value="${esc(p.id)}"${person===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
@@ -113,20 +113,24 @@ export async function mountTrainerActivity(host,{client,cohort,people,activeIds,
  }
 
  function render() {
+  const previous = host.querySelector('.ta-matrix');
+  const offsets = [previous?.scrollLeft || 0,previous?.scrollTop || 0];
   host.innerHTML = `${loaded.savedError||loaded.extraError?'<p role="status" class="message">Az aktivitási adatok egy része nem tölthető be. A Frissítés gombbal újra megpróbálhatod.</p>':''}
-   <section class="panel ta-matrix-panel"><h2>Aktivitás képzési nap szerint</h2>
+   <section class="panel ta-matrix-panel"><div class="tr-section-heading"><h2>Aktivitás képzési nap szerint</h2><button data-show-calendar>Naptári napló ↓</button></div>
    <p class="muted small">A szám a legutóbbi teszteredmény. A nap nevére vagy egy résztvevő eredményére kattintva további részleteket látsz.</p>
    ${days.length ? `<div class="tablewrap ta-matrix"><table><thead><tr><th scope="col">Résztvevő</th>${days.map(d=>{
     const {attempts}=countForDay(d);
     return `<th scope="col"><button data-training="${esc(d.id)}" aria-pressed="${selected===d.id}">${esc(dayTitle(d))}${hasQuiz(d)&&d.open?`<small>${attempts.length}/${roster.length} leadta</small><span class="ta-progress" aria-hidden="true"><i style="width:${roster.length?100*attempts.length/roster.length:0}%"></i></span>`:''}</button></th>`;
    }).join('')}</tr></thead><tbody>${roster.map(p=>`<tr><th scope="row"><button class="tr-link" data-open-person="${esc(p.id)}">${esc(p.name)}</button></th>${days.map(d=>`<td>${cellButton(p,d)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
    ${trainingPanel()}</section>${eventsView()}`;
+  host.querySelector('.ta-matrix')?.scrollTo(...offsets);
  }
 
  host.onclick = event => {
   const button = event.target.closest('button');
   if (!button || !host.contains(button)) return;
   const data = button.dataset;
+  if ('showCalendar' in data) host.querySelector('.ta-calendar').focus();
   if (data.training) { selected=data.training; cellPerson=data.person||null; render(); host.querySelector('[data-training-panel]')?.focus(); }
   if ('activityDayReport' in data) onDay(selected);
   if (data.openPerson) { const p=byId.get(data.openPerson); if (p) onPerson(p.member,p.state); }
