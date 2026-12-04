@@ -46,3 +46,48 @@
  .tr-stats > * {padding:10px 14px}
  .tr-focus {grid-template-columns:62px 1fr;gap:8px}
 }
+
+.tr-workbar {background:#f9f6ef;border:1px solid #e1d8c8;border-radius:12px;padding:10px 14px;color:#193b43}
+.tr-workbar .tr-heading {gap:8px}
+.tr-workbar .tr-heading > div:first-child {display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tr-workbar .tr-heading h1 {font-size:clamp(1.35rem,2.1vw,1.8rem);line-height:1.15}
+.tr-workbar .tr-heading p {margin:0}
+.tr-workbar .tr-heading .row {gap:6px}
+.tr-workbar .tr-navigation {justify-content:space-between;margin:9px 0 0;gap:8px;border-top:1px solid #e1d8c8;padding-top:8px}
+.tr-workbar .tr-navigation label {order:1;font-size:.84rem}
+.tr-workbar .tr-navigation label[hidden] {display:none}
+.tr-workbar .tr-navigation select {max-width:min(100%,36ch);padding:5px 8px}
+.tr-workbar .tr-tabs button {padding:6px 9px;white-space:nowrap;font-size:.84rem}
+.tr-split {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.tr-split > .tr-main {min-width:0}
+.tr-split h2 {margin-top:0}
+.tr-split .tr-stats {margin-bottom:10px}
+.tr-queue-panel {min-width:0}
+.tr-queue-panel h2 {margin:0}
+.tr-queue-count {font-size:.87rem;font-weight:700;color:#255a62;background:#e2eeeb;border-radius:20px;padding:2px 8px}
+.tr-queue li {padding:8px 0}
+.tr-queue li span {overflow-wrap:anywhere}
+.tr-queue li button {padding:4px 8px}
+.tr-controls {margin-top:9px;border:1px solid #bdd7d7;border-radius:8px;background:#e7f2ef;padding:7px 9px}
+.tr-present-head {display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.tr-present-head strong {white-space:nowrap}
+.tr-present-head span {min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-present-keys {display:flex;flex-wrap:wrap;gap:5px}
+.tr-controls button {padding:4px 7px;font-size:.82rem}
+.tr-controls kbd {font:inherit;font-weight:700;display:inline-block;min-width:1em;text-align:center;border:1px solid currentColor;border-radius:3px;margin-right:.15em}
+@media(min-width:1000px) {
+ .tr-workbar {position:sticky;top:0;z-index:5;box-shadow:0 6px 18px #193b4310}
+ .tr-workbar .row button {padding:6px 10px}
+ [data-admin-section=quiz-reports] {min-width:0}
+ [data-admin-section=quiz-reports] .tablewrap {max-width:100%}
+ [data-admin-section=quiz-reports] tbody tr:hover {background:#eff6f5}
+ [data-admin-section=quiz-reports] th,.ta-panel,.ta-calendar-selected {scroll-margin-top:12.5rem}
+}
+@media(min-width:1200px) {
+ .tr-split {grid-template-columns:minmax(0,1fr) clamp(215px,22%,275px);gap:12px;align-items:start}
+ .tr-split .tr-queue-panel {position:sticky;top:7.7rem;max-height:calc(100dvh - 8.5rem);overflow:auto;margin-top:12px;padding:12px}
+ .tr-workbar:has(.tr-controls:not([hidden])) ~ [data-body] .tr-queue-panel {top:12.2rem;max-height:calc(100dvh - 13rem)}
+ .tr-split th,.tr-split td {padding:8px}
+ .tr-split .tr-actions {gap:4px}
+ .tr-split td .tr-actions button {font-size:.8rem;padding:4px 6px}
+}
