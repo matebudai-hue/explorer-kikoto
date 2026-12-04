@@ -1,6 +1,7 @@
+import { mountTrainerActivity } from './trainer-activity.mjs?v=1';
 import { checked } from './access.mjs';
 import { describeAnswer } from '../explorer/engine.mjs?v=15';
-import { average, buildReport, dayQuestions, fullCredit, personSummary, questionId, scorePercent } from './trainer-report-data.mjs?v=1';
+import { average, buildReport, dayQuestions, fullCredit, personSummary, questionId, scorePercent } from './trainer-report-data.mjs?v=2';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct = n => Number.isFinite(n) ? Math.round(n)+'%' : '—';
@@ -32,19 +33,22 @@ export async function mountTrainerReports(host, {client, cohort, members, states
  sessions.set(cohort.id, preferences);
  const queue = preferences.queue;
  let day = days.find(d => d.id === preferences.dayId) || days.filter(d => d.open).at(-1) || days.at(-1);
- let tab = preferences.tab, filter = 'all', sort = 'count', origin = 'all', reviewOnly = false;
+ let tab = day ? preferences.tab : 'activity', filter = 'all', sort = 'count', origin = 'all', reviewOnly = false;
+ let bankSort = 'wrong', includePractice = true;
+ const bankSource = {id:null,title:'Kérdésbank · összesített'};
+ const source = () => tab==='bank' ? bankSource : day;
  let selected = null, notes = new Map(), notesFailed = false;
  let screen, slides = [], slide = 0, stage = 0;
  host.innerHTML = `<div class="tr-heading"><div><h1>Riportok</h1><p class="muted">${esc(cohort.title)}</p></div><div class="row"><button data-refresh>Frissítés</button><button class="primary" data-present disabled>Kivetítés</button></div></div>
- ${day ? `<div class="tr-toolbar"><label>Képzési nap <select data-day>${days.map(d => `<option value="${esc(d.id)}"${d===day?' selected':''}>${esc(d.title)}</option>`).join('')}</select></label>
- <div class="tr-tabs" role="group" aria-label="Riportnézet">${[['group','Csoportkép'],['questions','Kérdések'],['people','Résztvevők']].map(([key,title]) => `<button data-tab="${key}">${title}</button>`).join('')}</div></div>` : ''}
+ <div class="tr-toolbar">${day ? `<label>Képzési nap <select data-day>${days.map(d => `<option value="${esc(d.id)}"${d===day?' selected':''}>${esc(d.title)}</option>`).join('')}</select></label>` : ''}
+ <div class="tr-tabs" role="group" aria-label="Riportnézet">${[['activity','Összes aktivitás'],['bank','Kérdésbank'],['group','Csoportkép'],['questions','Kérdések'],['people','Résztvevők']].filter(([key])=>day || ['activity','bank'].includes(key)).map(([key,title]) => `<button data-tab="${key}">${title}</button>`).join('')}</div></div>
  <div data-controls hidden class="panel tr-controls"></div><p data-info role="status" hidden></p>
- <div data-body>${day?'Betöltés…':'A riport az első elérhető tesztnapnál jelenik meg.'}</div>
+ <div data-body>Betöltés…</div><div data-activity-host hidden></div>
  <dialog data-question aria-labelledby="tr-question-title"></dialog>`;
  const body = host.querySelector('[data-body]'), dialog = host.querySelector('dialog'), controls = host.querySelector('[data-controls]');
  const present = host.querySelector('[data-present]'), info = host.querySelector('[data-info]');
  host.querySelector('[data-refresh]').onclick = onRefresh;
- if (!day) return;
+
 
  function showInfo(message) {
   info.textContent = message;
@@ -63,12 +67,12 @@ export async function mountTrainerReports(host, {client, cohort, members, states
  if (!host.isConnected) return;
 
  let questions = [];
- const updateQuestions = () => { questions = dayQuestions(day,people,cohort.catalog,notes); };
- const queued = row => queue.some(q => q.dayId === day.id && q.id === row.id);
+ const updateQuestions = () => { questions = tab==='bank' || day ? dayQuestions(tab==='bank'?null:day,people,cohort.catalog,notes,{includePractice}) : []; };
+ const queued = row => queue.some(q => q.dayId === source()?.id && q.id === row.id);
  const queuedRows = () => queue.flatMap(ref => {
-  const source = days.find(d => d.id === ref.dayId);
-  const row = source && dayQuestions(source,people,cohort.catalog,notes).find(q => q.id === ref.id);
-  return row ? [{row,day:source}] : [];
+  const queueSource = ref.dayId===null ? bankSource : days.find(d => d.id === ref.dayId);
+  const row = queueSource && dayQuestions(queueSource===bankSource?null:queueSource,people,cohort.catalog,notes,{includePractice:ref.includePractice}).find(q => q.id === ref.id);
+  return row ? [{row,day:queueSource}] : [];
  });
  const questionButton = row => `<button class="tr-link" data-detail="${esc(row.id)}">${esc(row.q.title)}</button>`;
  const actions = row => `<div class="tr-actions"><button data-queue="${esc(row.id)}" aria-pressed="${queued(row)}">${queued(row)?'Kivétel a sorból':'+ Mai feldolgozásba'}</button><button data-project="${esc(row.id)}">Kivetítés ↗</button></div>`;
@@ -106,7 +110,7 @@ export async function mountTrainerReports(host, {client, cohort, members, states
 
  function queueView() {
   const rows = queuedRows();
-  return `<section class="panel"><h2>Mai feldolgozás</h2>${rows.length ? `<ol class="tr-queue">${rows.map(({row,day:source})=>`<li><span><b>${esc(row.q.title)}</b><small>${esc(source.title)}</small></span><div class="tr-actions"><button data-move="-1" data-queue-day="${esc(source.id)}" data-queue-id="${esc(row.id)}" aria-label="Előrébb">↑</button><button data-move="1" data-queue-day="${esc(source.id)}" data-queue-id="${esc(row.id)}" aria-label="Hátrébb">↓</button><button data-remove data-queue-day="${esc(source.id)}" data-queue-id="${esc(row.id)}">Kiveszem</button></div></li>`).join('')}</ol>` : '<p class="muted">Add hozzá azokat a kérdéseket, amelyeket ma megbeszélnél.</p>'}</section>`;
+  return `<section class="panel"><h2>Mai feldolgozás</h2>${rows.length ? `<ol class="tr-queue">${rows.map(({row,day:source})=>`<li><span><b>${esc(row.q.title)}</b><small>${esc(source.title)}</small></span><div class="tr-actions"><button data-move="-1" data-queue-day="${esc(source.id ?? '')}" data-queue-id="${esc(row.id)}" aria-label="Előrébb">↑</button><button data-move="1" data-queue-day="${esc(source.id ?? '')}" data-queue-id="${esc(row.id)}" aria-label="Hátrébb">↓</button><button data-remove data-queue-day="${esc(source.id ?? '')}" data-queue-id="${esc(row.id)}">Kiveszem</button></div></li>`).join('')}</ol>` : '<p class="muted">Add hozzá azokat a kérdéseket, amelyeket ma megbeszélnél.</p>'}</section>`;
  }
 
  function questionsView() {
@@ -118,6 +122,19 @@ export async function mountTrainerReports(host, {client, cohort, members, states
   <label><input type="checkbox" data-review ${reviewOnly?'checked':''}> Ellenőrzésre jelölt</label></div>
   <p class="small muted">Kérdésenként és résztvevőnként az első leadott válasz számít ezen a napon. A részpontszámos válasz is hibának számít.</p>
   ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Kérdés</th><th>Hibás / válaszoló</th><th>Hibaarány</th><th>Művelet</th></tr></thead><tbody>${rows.map(q=>`<tr><td>${questionButton(q)}<div class="small muted">${q.own?'Saját kérdés':'Ismétlőkérdés'}${notes.get(q.id)?.needs_review?' · Ellenőrzendő':''}</div></td><td><strong>${q.misses} / ${q.answers.length}</strong></td><td>${pct(100*q.rate)}</td><td>${actions(q)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nincs kérdés ebben a nézetben.</p>'}</section>`;
+ }
+
+ function bankView() {
+  const rows = questions.filter(q=>q.totalWrong>0).sort((a,b)=>
+   (bankSort==='people'?b.affected-a.affected:b.totalWrong-a.totalWrong) ||
+   b.totalWrong-a.totalWrong || b.affected-a.affected || a.q.title.localeCompare(b.q.title,'hu'));
+  return `<section class="panel"><h2>A legtöbb rossz válasz a kérdésbankban</h2>
+  <div class="tr-toolbar"><label>Sorrend <select data-bank-sort><option value="wrong">Rossz válaszok száma</option><option value="people">Érintett résztvevők száma</option></select></label>
+  <label><input type="checkbox" data-include-practice ${includePractice?'checked':''}> Gyakorlótesztek is</label></div>
+  <p class="small muted">Minden leadott próbálkozás számít. Az érintettek oszlop minden résztvevőt egyszer számol kérdésenként.</p>
+  ${rows.length?`<div class="tablewrap"><table><thead><tr><th>Kérdés</th><th>Rossz / összes válasz</th><th>Érintett</th><th>Művelet</th></tr></thead><tbody>${rows.map(q=>`<tr>
+   <td>${questionButton(q)}<small class="ta-bank-source">${esc(cohort.catalog.days?.find(d=>d.id===q.originId)?.title || 'Korábbi kérdés')}</small></td>
+   <td><b>${q.totalWrong} / ${q.totalAnswers}</b></td><td>${q.affected} fő</td><td>${actions(q)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Még nincs hibás válasz a mentett tesztekben.</p>'}</section>${queueView()}`;
  }
 
  function peopleView() {
@@ -132,12 +149,37 @@ export async function mountTrainerReports(host, {client, cohort, members, states
 
  function render() {
   preferences.tab = tab;
-  preferences.dayId = day.id;
+  updateQuestions();
+  preferences.dayId = day?.id;
   host.querySelectorAll('.tr-tabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===tab)));
   present.disabled = !queuedRows().length;
   present.textContent = queue.length ? `Kivetítés · ${queue.length} kérdés` : 'Kivetítés';
-  body.innerHTML = tab==='group' ? groupView() : tab==='questions' ? questionsView() : peopleView();
+  const activityHost = host.querySelector('[data-activity-host]');
+  activityHost.hidden = tab !== 'activity';
+  body.hidden = tab === 'activity';
+  const daySelect = host.querySelector('[data-day]');
+  if (daySelect) daySelect.closest('label').hidden = ['activity','bank'].includes(tab);
+  if (tab === 'activity') {
+   if (!activityHost.dataset.loaded) {
+    activityHost.dataset.loaded = 'true';
+    const archived = buildReport({members:members.filter(m=>m.status==='suspended').map(m=>({...m,status:'approved'})),
+     states,catalog:cohort.catalog,adminIds}).people;
+    mountTrainerActivity(activityHost,{client,cohort,people:[...people,...archived],activeIds:new Set(people.map(p=>p.id)),onPerson,
+     onDay:id=>{
+      day = days.find(d=>d.id===id);
+      if (!day) return;
+      daySelect.value = id;
+      tab = 'group';
+      updateQuestions();
+      render();
+      host.querySelector('.tr-tabs [data-tab="group"]').focus();
+     }});
+   }
+   return;
+  }
+  body.innerHTML = tab==='group' ? groupView() : tab==='questions' ? questionsView() : tab==='bank' ? bankView() : peopleView();
   for (const [selector,value,setter] of [
+   ['[data-bank-sort]',bankSort,v=>bankSort=v],['[data-include-practice]',includePractice,v=>includePractice=v],
    ['[data-sort]',sort,v=>sort=v],['[data-origin]',origin,v=>origin=v],
    ['[data-filter]',filter,v=>filter=v],['[data-review]',reviewOnly,v=>reviewOnly=v],
   ]) {
@@ -159,7 +201,7 @@ export async function mountTrainerReports(host, {client, cohort, members, states
     q.answers.filter(a=>!fullCredit(a.item)).forEach(a=>counts.set(a.personId,(counts.get(a.personId)||0)+1));
     return counts;
    },new Map()) : new Map();
-  dialog.innerHTML = `<div class="tr-section-heading"><p class="muted">${esc(day.title)} · ${row.answers.length} válaszoló</p><button data-close aria-label="Bezárás">✕</button></div>
+  dialog.innerHTML = `<div class="tr-section-heading"><p class="muted">${esc(source().title)} · ${row.answers.length} válaszoló${tab==='bank'?' · Első válasz résztvevőnként':''}</p><button data-close aria-label="Bezárás">✕</button></div>
   <h2 id="tr-question-title">${esc(row.q.title)}</h2>${actions(row)}
   ${row.q.type==='multi'?'<p class="small muted">Egy ember több lehetőséget is jelölt.</p>':''}
   ${distribution(row,2)}${solution(row)}
@@ -168,7 +210,7 @@ export async function mountTrainerReports(host, {client, cohort, members, states
   ${recovery('Ezen a napon hibázott, később újra megkapta',row.after)}
   ${recovery('A feldolgozás dátuma utáni napokon',row.discussion)}
   ${!row.before[0] && !row.after[0] ? '<p class="muted">Még nincs összevethető ismétlés.</p>' : ''}
-  <details><summary>Kik hibáztak? · ${wrong.length} fő</summary><ul>${wrong.map(a=>`<li><b>${esc(a.name)}</b>${a.recurring?' · Visszatérő hiba':''}${topicErrors.get(a.personId)>1?' · '+topicErrors.get(a.personId)+' hibás kérdés ebben a témában a napon':''}<br>${describeAnswer(a.item.q,a.item.value).map(esc).join('<br>')}</li>`).join('')}</ul></details>
+  <details><summary>Kik hibáztak? · ${wrong.length} fő${tab==='bank'?' az első válasznál':''}</summary><ul>${wrong.map(a=>`<li><b>${esc(a.name)}</b>${a.recurring?' · Visszatérő hiba':''}${topicErrors.get(a.personId)>1?' · '+topicErrors.get(a.personId)+' hibás kérdés ebben a témában a napon':''}<br>${describeAnswer(a.item.q,a.item.value).map(esc).join('<br>')}</li>`).join('')}</ul></details>
   ${notesFailed?'':`<form data-note class="tr-note">
   <h3>Tréneri jegyzet</h3>
   <label class="field">Téma<input name="topic" maxlength="100" value="${esc(note?.topic || row.q.topic)}"></label>
@@ -262,7 +304,8 @@ export async function mountTrainerReports(host, {client, cohort, members, states
  }
 
  present.onclick = () => startProjection(queuedRows());
- host.querySelector('[data-day]').onchange = event => {
+ const daySelect = host.querySelector('[data-day]');
+ if (daySelect) daySelect.onchange = event => {
   day = days.find(d=>d.id===event.target.value);
   updateQuestions();
   render();
@@ -281,9 +324,9 @@ export async function mountTrainerReports(host, {client, cohort, members, states
   const row = questions.find(q=>q.id===(d.detail || d.queue || d.project));
   if (row && d.detail) showQuestion(row);
   if (row && d.queue) {
-   const index = queue.findIndex(q=>q.dayId===day.id && q.id===row.id);
+   const index = queue.findIndex(q=>q.dayId===source().id && q.id===row.id);
    if (index>=0) queue.splice(index,1);
-   else queue.push({dayId:day.id,id:row.id});
+   else queue.push({dayId:source().id,id:row.id,includePractice:tab==='bank'&&includePractice});
    if (dialog.open && selected===row.id) {
     button.textContent = queued(row) ? 'Kivétel a sorból' : '+ Mai feldolgozásba';
     button.setAttribute('aria-pressed',String(queued(row)));
@@ -293,10 +336,10 @@ export async function mountTrainerReports(host, {client, cohort, members, states
   }
   if (row && d.project) {
    if (dialog.open) dialog.close();
-   startProjection([{row,day}]);
+   startProjection([{row,day:source()}]);
   }
   if (d.queueId) {
-   const index = queue.findIndex(q=>q.dayId===d.queueDay && q.id===d.queueId);
+   const index = queue.findIndex(q=>q.dayId===(d.queueDay||null) && q.id===d.queueId);
    const target = index + Number(d.move);
    if (index>=0 && 'remove' in d) queue.splice(index,1);
    else if (index>=0 && target>=0 && target<queue.length) [queue[index],queue[target]] = [queue[target],queue[index]];

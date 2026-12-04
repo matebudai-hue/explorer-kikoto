@@ -1,4 +1,4 @@
-import { migrateTests } from '../explorer/attempts.mjs?v=15';
+import { migrateTests, validAnswer } from '../explorer/attempts.mjs?v=15';
 
 export const questionId = (key, revision = 'v1') => JSON.stringify([key, revision || 'v1']);
 export const itemId = item => questionId(item.key, item.q.revision);
@@ -50,33 +50,53 @@ export function buildReport({members, states, catalog, adminIds}) {
  return {people, legacyErrors, days:days.filter(d => (d.open && d.questions?.length) || people.some(p => p.tests.get(d.id)?.length))};
 }
 
-export function dayQuestions(day, people, catalog, notes = new Map()) {
+export function dayQuestions(day, people, catalog, notes = new Map(), {includePractice = false} = {}) {
+ const bankMode = !day;
  const bank = new Map((catalog.days || []).flatMap(d => (d.questions || []).map(q => [questionId(d.id+'/'+q.id, q.revision), q])));
  const rows = new Map();
- for (const person of people) for (const [id, history] of person.history) {
-  const at = history.findIndex(entry => entry.dayId === day.id);
+ for (const person of people) for (const [id, history] of (bankMode && includePractice ? withPractice(person) : person.history)) {
+  const at = bankMode ? 0 : history.findIndex(entry => entry.dayId === day.id);
   if (at < 0) continue;
   const entry = history[at], {item} = entry;
-  const prior = history.slice(0, at).find(e => e.dayId !== day.id);
-  const later = history.slice(at+1).find(e => e.dayId !== day.id);
+  const prior = history.slice(0, at).find(e => e.dayId !== entry.dayId);
+  const later = history.slice(at+1).find(e => e.dayId !== entry.dayId);
   if (!rows.has(id)) rows.set(id, {id, key:item.key, revision:item.q.revision || 'v1', q:bank.get(id) || item.q,
-   own:(item.dayId || item.key.split('/')[0]) === day.id, answers:[], before:[0,0], after:[0,0]});
+   originId:item.dayId || item.key.split('/')[0], own:(item.dayId || item.key.split('/')[0]) === day?.id, totalWrong:0, totalAnswers:0, answers:[], before:[0,0], after:[0,0]});
   const row = rows.get(id);
-  row.answers.push({personId:person.id,name:person.name, item, recurring:history.slice(0, at).some(e => !fullCredit(e.item))});
+  const observations = bankMode ? history : history.filter(e=>e.dayId===day.id);
+  row.totalWrong += observations.filter(e=>!fullCredit(e.item)).length;
+  row.totalAnswers += observations.length;
+  if (observations.some(e=>!fullCredit(e.item))) (row.affected ||= new Set()).add(person.id);
+  row.answers.push({personId:person.id,name:person.name, item, recurring:bankMode ? observations.filter(e=>!fullCredit(e.item)).length>1 : history.slice(0, at).some(e => !fullCredit(e.item))});
   if (prior && !fullCredit(prior.item)) countRecovery(row.before, item);
   if (later && !fullCredit(item)) {
    countRecovery(row.after, later.item);
    const discussed = notes.get(id)?.discussed_on;
    const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Budapest'});
    const afterDiscussion = discussed && history.slice(at+1).find(e =>
-    e.dayId !== day.id && e.attempt.at && today.format(new Date(e.attempt.at)) > discussed);
+    e.dayId !== entry.dayId && e.attempt.at && today.format(new Date(e.attempt.at)) > discussed);
    if (afterDiscussion) countRecovery(row.discussion ||= [0,0], afterDiscussion.item);
   }
  }
  return [...rows.values()].map(row => {
   const misses = row.answers.filter(a => !fullCredit(a.item)).length;
-  return {...row, misses, rate:misses / row.answers.length, groups:answerDistribution(row)};
+  return {...row, misses, affected:row.affected?.size || 0, rate:misses / row.answers.length, groups:answerDistribution(row)};
  }).sort((a,b) => b.misses-a.misses || b.rate-a.rate || a.q.title.localeCompare(b.q.title, 'hu'));
+}
+
+function withPractice(person) {
+ const result = new Map([...person.history].map(([key, entries])=>[key,[...entries]]));
+ for (const attempt of person.practice) for (const recorded of attempt.items || []) {
+  if (!recorded.q?.title || !recorded.key || !(recorded.q.max > 0)) continue;
+  let points;
+  try { points = validAnswer(recorded.q,recorded.value); } catch { continue; }
+  const item = {...recorded,score:points,max:recorded.q.max};
+  const key = itemId(item);
+  if (!result.has(key)) result.set(key,[]);
+  result.get(key).push({item,attempt,dayId:'practice',dayIndex:Infinity});
+ }
+ for (const entries of result.values()) entries.sort(orderAttempts);
+ return result;
 }
 
 function countRecovery(bucket, item) {
