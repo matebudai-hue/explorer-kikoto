@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {buildReport, dayQuestions, personSummary, questionId} from '../trainer-report-data.mjs';
 
-const q = {id:'q',type:'single',title:'Kérdés',options:['Helyes','Téves'],correct:[0]};
+const q = {id:'q',type:'single',max:1,title:'Kérdés',options:['Helyes','Téves'],correct:[0]};
 const catalog = {days:[
  {id:'one',open:true,questions:[q]},
  {id:'two',open:true,questions:[{...q,id:'second'}]},
@@ -36,4 +36,19 @@ test('Daily observations count once per learner, normalize shuffled answers and 
  assert.equal(review.answers.length,1);
  assert.equal(personSummary(people[0],'one').submissions,4);
  assert.equal(personSummary(people[0],'one').improved,true);
+});
+
+test('Question bank ranks all wrong submissions and counts distinct people, optionally including practice',()=>{
+ const first=attempt('2026-12-01T10:00:00Z',0,true);
+ const retry=attempt('2026-12-01T12:00:00Z',0,false);
+ const later=attempt('2026-12-04T10:00:00Z',1,true);
+ const withPractice=state('a',[first,retry],[later]);
+ withPractice.payload.testing.practice.attempts=[attempt('2026-12-05T10:00:00Z',0,true)];
+ const {people}=buildReport({members:['a','b'].map(member),
+  states:[withPractice,state('b',[later],[])],catalog,adminIds:[]});
+ const [bank]=dayQuestions(null,people,catalog);
+ const [bankPractice]=dayQuestions(null,people,catalog,new Map(),{includePractice:true});
+ assert.deepEqual([bank.totalWrong,bank.totalAnswers,bank.affected],[2,4,1]);
+ assert.deepEqual([bankPractice.totalWrong,bankPractice.totalAnswers,bankPractice.affected],[3,5,1]);
+ assert.equal(bankPractice.groups[0].options[1].count,1);
 });

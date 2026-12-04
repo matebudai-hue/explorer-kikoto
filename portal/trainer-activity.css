@@ -1,0 +1,48 @@
+.tr-toolbar label[hidden] {display:none}
+.ta-matrix-panel h2,.ta-calendar h2 {margin-top:0}
+.ta-matrix {max-height: min(58vh, 38rem); overflow:auto; border:1px solid #d5e5ea; border-radius:10px; scrollbar-gutter:stable}
+.ta-matrix table {width:max-content; min-width:100%; table-layout:auto; border-collapse:separate; border-spacing:0; margin:0}
+.ta-matrix thead th {position:sticky; top:0; z-index:2; background:#eaf4f7}
+.ta-matrix tr > :first-child {position:sticky; left:0; z-index:1; min-width:9rem; max-width:13rem; background:#fff}
+.ta-matrix thead tr > :first-child {z-index:3; background:#eaf4f7}
+.ta-matrix td,.ta-matrix th {padding:5px;border-bottom:1px solid #e6eef1}
+.ta-matrix thead button {min-width:8rem;max-width:13rem;width:100%;text-align:left;background:#fff;border-color:#cddfe6}
+.ta-matrix button[aria-pressed=true] {border-color:#176b80;box-shadow:inset 0 -3px #176b80}
+.ta-matrix small,.ta-date-list span,.ta-timeline small {display:block}
+.ta-progress {display:block;height:4px;background:#d7e9ef;border-radius:4px;margin-top:5px;overflow:hidden}
+.ta-progress i {display:block;height:100%;background:#167086}
+.ta-cell {width:100%;min-height:44px;text-align:left;background:#f3f6f7;color:#364f5b;border-color:#e0e9ed}
+.ta-cell.done {background:#e5f4f4;color:#154f60;border-color:#c4e3e5}
+.ta-cell.started {background:#fff2d6;color:#604709;border-color:#e8d39e}
+.ta-closed {display:block;text-align:center;padding:8px;color:#516878}
+.ta-panel {margin-top:14px;padding:12px;background:#f2f8fa;border-radius:10px}
+.ta-panel h3 {margin:.25rem 0}
+.ta-signals {display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:8px;margin-top:10px}
+.ta-signals > div {display:grid;align-content:start;gap:3px;padding:10px;background:white;border-radius:8px;border:1px solid #d5e5ea}
+.ta-signals strong {font-size:1.55rem;line-height:1.15;color:#176b80}
+.ta-signals small,.ta-timeline small {color:#516878}
+.ta-person-focus {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.ta-filters {display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.ta-filters label {display:grid;gap:3px}
+.ta-filters select {max-width:16rem}
+.ta-chart {display:grid;grid-template-columns:repeat(28,minmax(29px,1fr));gap:2px;overflow:auto}
+.ta-chart button {min-height:105px;display:grid;grid-template-rows:16px 1fr 16px;justify-items:center;align-items:end;border:0;border-radius:5px;padding:3px 1px;color:#18485a;background:#edf5f7}
+.ta-chart button[aria-pressed=true] {background:#d4eaef;box-shadow:inset 0 -3px #176b80}
+.ta-chart i {width:56%;background:#247e92;border-radius:3px 3px 0 0}
+.ta-chart b,.ta-chart small {font-size:.72rem}
+.ta-calendar-selected {margin:14px 0;padding:12px 0;border-top:1px solid #d5e5ea}
+.ta-calendar-selected h3 {margin-top:0}
+.ta-timeline {list-style:none;padding:0;margin:0}
+.ta-timeline li {display:grid;grid-template-columns:4rem 1fr;border-bottom:1px solid #e3edef;padding:9px 0}
+.ta-timeline time {font-variant-numeric:tabular-nums;color:#516878}
+.ta-date-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:6px;margin-bottom:8px}
+.ta-date-list button {text-align:left;background:#f5fafb}
+.ta-date-list span {font-size:.8rem;color:#516878}
+@media (max-width:600px) {
+ .ta-matrix tr > :first-child {min-width:7rem;max-width:9rem}
+ .ta-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ta-filters input,.ta-filters select {width:100%;min-width:0}
+}
+.ta-bank-source {display:block;color:#516878;margin-top:3px}
+
+.tr-tabs {flex-wrap:wrap}

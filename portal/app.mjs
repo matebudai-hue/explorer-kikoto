@@ -1,4 +1,4 @@
-import{mountTrainerReports}from'./trainer-reports.mjs?v=1';
+import{mountTrainerReports}from'./trainer-reports.mjs?v=2';
 import{mountParticipantManagement}from'./participant-management.mjs?v=2';
 import{mountMissingReports}from'./missing-reports.mjs?v=1';
 import{mountAdminPoints}from'./admin-points.mjs?v=1';
